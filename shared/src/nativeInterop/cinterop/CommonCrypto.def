@@ -1,0 +1,67 @@
+headers = story_aes_gcm.h
+headerFilter = story_aes_gcm.h
+package = platform.commoncrypto
+---
+#include <stddef.h>
+#include <stdint.h>
+
+/* CCCryptorGCMOneshotEncrypt / Decrypt live in libcommonCrypto (part of libSystem).
+   They are public API since iOS 13 but kept in an SPI header that Kotlin/Native's
+   platform.darwin stubs omit. Forward-declaring them here is safe — the linker finds
+   them at build time exactly as it does for every other CommonCrypto symbol. */
+
+typedef unsigned int CCAlgorithm;
+typedef int          CCCryptorStatus;
+
+extern CCCryptorStatus CCCryptorGCMOneshotEncrypt(
+    CCAlgorithm  alg,
+    const void  *key,    size_t keyLength,
+    const void  *iv,     size_t ivLength,
+    const void  *aData,  size_t aDataLength,
+    const void  *dataIn, size_t dataInLength,
+    void        *dataOut,
+    void        *tag,    size_t *tagLength
+);
+
+extern CCCryptorStatus CCCryptorGCMOneshotDecrypt(
+    CCAlgorithm  alg,
+    const void  *key,    size_t keyLength,
+    const void  *iv,     size_t ivLength,
+    const void  *aData,  size_t aDataLength,
+    const void  *dataIn, size_t dataInLength,
+    void        *dataOut,
+    const void  *tag,    size_t tagLength
+);
+
+/* Thin wrappers with a simpler signature (no AAD, fixed IV/tag sizes). */
+
+int story_aes_gcm_encrypt(
+    const void *key,  size_t keyLen,
+    const void *iv,
+    const void *plaintext,  size_t plaintextLen,
+    void       *ciphertext,
+    void       *tag
+) {
+    size_t tagLen = 16;
+    return (int)CCCryptorGCMOneshotEncrypt(
+        0 /*kCCAlgorithmAES*/, key, keyLen, iv, 12,
+        NULL, 0,
+        plaintext, plaintextLen,
+        ciphertext, tag, &tagLen
+    );
+}
+
+int story_aes_gcm_decrypt(
+    const void *key,  size_t keyLen,
+    const void *iv,
+    const void *ciphertext, size_t ciphertextLen,
+    void       *plaintext,
+    const void *tag
+) {
+    return (int)CCCryptorGCMOneshotDecrypt(
+        0 /*kCCAlgorithmAES*/, key, keyLen, iv, 12,
+        NULL, 0,
+        ciphertext, ciphertextLen,
+        plaintext, tag, 16
+    );
+}

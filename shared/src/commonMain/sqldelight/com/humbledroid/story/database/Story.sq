@@ -1,0 +1,86 @@
+CREATE TABLE IF NOT EXISTS board (
+    id TEXT NOT NULL PRIMARY KEY,
+    participant1PublicKey TEXT NOT NULL,
+    participant1ExchangePublicKey TEXT NOT NULL,
+    participant2PublicKey TEXT,
+    participant2ExchangePublicKey TEXT,
+    createdAt TEXT NOT NULL,
+    isSynced INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS entry (
+    id TEXT NOT NULL PRIMARY KEY,
+    boardId TEXT NOT NULL,
+    authorPublicKey TEXT NOT NULL,
+    encryptedContent TEXT NOT NULL,
+    createdAt TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    localDate TEXT NOT NULL,
+    isPending INTEGER NOT NULL DEFAULT 0,
+    syncFailed INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS daily_lock (
+    boardId TEXT NOT NULL,
+    date TEXT NOT NULL,
+    locked INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (boardId, date)
+);
+
+CREATE TABLE IF NOT EXISTS identity (
+    rowId INTEGER NOT NULL PRIMARY KEY DEFAULT 1,
+    boardId TEXT NOT NULL,
+    signingPublicKey TEXT NOT NULL,
+    exchangePublicKey TEXT NOT NULL,
+    deviceId TEXT NOT NULL
+);
+
+-- Board queries
+insertBoard:
+INSERT OR IGNORE INTO board (id, participant1PublicKey, participant1ExchangePublicKey, participant2PublicKey, participant2ExchangePublicKey, createdAt, isSynced)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+getBoardById:
+SELECT * FROM board WHERE id = ?;
+
+updateBoardParticipant2:
+UPDATE board SET participant2PublicKey = ?, participant2ExchangePublicKey = ? WHERE id = ?;
+
+updateBoardSynced:
+UPDATE board SET isSynced = 1 WHERE id = ?;
+
+-- Entry queries
+insertEntry:
+INSERT OR IGNORE INTO entry (id, boardId, authorPublicKey, encryptedContent, createdAt, signature, localDate, isPending, syncFailed)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0);
+
+getEntriesByDate:
+SELECT * FROM entry WHERE boardId = ? AND localDate = ? ORDER BY createdAt ASC;
+
+getPendingEntries:
+SELECT * FROM entry WHERE isPending = 1 AND syncFailed = 0;
+
+markEntryAsSynced:
+UPDATE entry SET isPending = 0 WHERE id = ?;
+
+markEntrySyncFailed:
+UPDATE entry SET syncFailed = 1 WHERE id = ?;
+
+getEntryById:
+SELECT * FROM entry WHERE id = ?;
+
+-- Daily lock queries
+upsertDailyLock:
+INSERT OR REPLACE INTO daily_lock (boardId, date, locked)
+VALUES (?, ?, ?);
+
+getDailyLock:
+SELECT locked FROM daily_lock WHERE boardId = ? AND date = ?;
+
+-- Identity queries
+getIdentity:
+SELECT * FROM identity LIMIT 1;
+
+upsertIdentity:
+INSERT OR REPLACE INTO identity (rowId, boardId, signingPublicKey, exchangePublicKey, deviceId)
+VALUES (1, ?, ?, ?, ?);
